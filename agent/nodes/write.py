@@ -1,4 +1,7 @@
-"""Phase 3: Write — 子 Agent 撰写 + 纠错审查"""
+"""Phase 3: Write — 子 Agent 撰写 + 纠错审查
+
+⚠️ Version 0.1.0 For minimum demo
+"""
 from agent.state import AgenticWorkflowState, WritingPhaseState, OutputGatheringState
 
 

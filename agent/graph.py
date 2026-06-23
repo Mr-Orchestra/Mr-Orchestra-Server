@@ -6,7 +6,7 @@ import os
 os.environ.setdefault("LANGGRAPH_STRICT_MSGPACK", "false")
 
 from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from agent.state import AgenticWorkflowState
 from agent.nodes.alignment import make_alignment_node
@@ -15,9 +15,10 @@ from agent.nodes.plan import make_plan_node
 from agent.nodes.write import make_write_node
 
 
-def create_graph():
+def create_graph(checkpointer: BaseCheckpointSaver):
     """
-    construct and compile LangGraph state graph with four phases
+    Construct and compile LangGraph state graph with four phases.
+    Requires an external checkpointer (AsyncPostgresSaver).
     """
     builder = StateGraph(AgenticWorkflowState)
 
@@ -33,6 +34,6 @@ def create_graph():
     builder.add_edge("write", END)
 
     return builder.compile(
-        checkpointer=MemorySaver(),
+        checkpointer=checkpointer,
         interrupt_before=["research", "plan", "write"],
     )

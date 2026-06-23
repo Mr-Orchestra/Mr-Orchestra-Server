@@ -1,13 +1,32 @@
 """
 Phase 2: Plan — autogen GroupChat for cross-agent coordination
+
+⚠️ Version 0.1.0 For minimum demo
 """
 import time
 
 from autogen import AssistantAgent, UserProxyAgent, GroupChat, GroupChatManager
 
 from agent.state import AgenticWorkflowState, PlanningPhaseState, ChatMessage
-from config.model import build_autogen_llm_config
+from config.settings import settings
 from prompts.phase import PHASE_SYSTEM_PROMPT
+
+
+def build_autogen_llm_config(model: str = "", temperature: float = 0.3) -> dict:
+    """Build autogen-compatible llm_config dict from our settings."""
+    model = model or settings.default_model
+    m = model.lower()
+
+    if "deepseek" in m:
+        return {"config_list": [{"model": model, "api_key": settings.deepseek_api_key, "base_url": settings.deepseek_base_url}], "temperature": temperature}
+    elif "kimi" in m or "moonshot" in m:
+        return {"config_list": [{"model": model, "api_key": settings.moonshot_api_key, "base_url": settings.moonshot_base_url}], "temperature": temperature}
+    elif "glm" in m or "zhipu" in m:
+        return {"config_list": [{"model": model, "api_key": settings.zhipuai_api_key, "base_url": settings.zhipuai_base_url}], "temperature": temperature}
+    elif "qwen" in m or "dashscope" in m:
+        return {"config_list": [{"model": model, "api_key": settings.dashscope_api_key, "base_url": settings.dashscope_base_url}], "temperature": temperature}
+    else:
+        raise ValueError(f"Unknown model: {model}")
 
 
 # ============================================================

@@ -2,71 +2,62 @@
 Load and validate configuration from .env / environment variables.
 """
 import os
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 
-BASE_DIR = Path(__file__).parent
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """
     Application settings loaded from .env or environment.
     """
-
     model_config = SettingsConfigDict(
-        env_file=BASE_DIR.parent / ".env",
+        env_file=Path(__file__).parent.parent / ".env",
         env_file_encoding="utf-8",
-        extra="ignore",
+        extra="forbid",
     )
 
-    # Default model provider when not specified
-    default_provider: str = "deepseek"
+    # === default model ===
+    default_model: str = "deepseek-v4-flash"
+    
+    # === database ===
+    database_url: str = ""
 
-    # Workspace directory for external knowledge base (future)
+    # === workspace directory ===
     workspace_dir: str = ""
 
-    # Database
-    database_url: str = ""
-    chroma_path: str = ".chroma"
+    # === DeepSeek ===
+    deepseek_api_key: str | None = None
+    deepseek_base_url: str = "https://api.deepseek.com"
 
-    # DeepSeek
-    deepseek_api_key: str
-    deepseek_base_url: str = "https://api.deepseek.com/v1"
-    deepseek_basic_model: str = "deepseek-chat"
-    deepseek_advanced_model: str = "deepseek-reasoner"
-
-    # Kimi (Moonshot)
-    moonshot_api_key: str
+    # === Kimi (Moonshot) ===
+    moonshot_api_key: str | None = None
     moonshot_base_url: str = "https://api.moonshot.cn/v1"
-    moonshot_basic_model: str = "kimi-k2.5"
-    moonshot_advanced_model: str = "kimi-k2.6"
 
-    # ZhipuAI (GLM)
-    zhipuai_api_key: str
+    # === GLM (ZhipuAI) ===
+    zhipuai_api_key: str | None = None
     zhipuai_base_url: str = "https://open.bigmodel.cn/api/paas/v4/"
-    zhipuai_basic_model: str = "glm-5-turbo"
-    zhipuai_advanced_model: str = "glm-5.1"
 
-    # Qwen (DashScope)
-    dashscope_api_key: str
+    # === Qwen (DashScope) ===
+    dashscope_api_key: str | None = None
     dashscope_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    dashscope_basic_model: str = "qwen3.6-35b-a3b"
-    dashscope_advanced_model: str = "qwen3.6-plus"
 
-    # Tavily
-    tavily_api_key: str
+    # === Tavily ===
+    tavily_api_key: str | None = None
 
-    # Lightweight model for web fetch summarization
-    web_fetch_summarize_model: str = "deepseek-chat"
+    # === web fetch summarization ===
+    web_fetch_summarize_model: str | None = None
     web_fetch_summarize_model_api_key: str | None = None
     web_fetch_summarize_model_base_url: str | None = None
 
-    # LangSmith
+    # === LangSmith ===
     langsmith_tracing: bool = True
     langsmith_endpoint: str = "https://api.smith.langchain.com"
     langsmith_api_key: str | None = None
-    langsmith_project: str = "my_code_agent"
+    langsmith_project: str = "The Orchestra"
 
+
+settings = Settings()
 
 _langsmith_initialized = False
 
@@ -91,13 +82,7 @@ def setup_langsmith_tracing():
     _langsmith_initialized = True
 
 
-settings = Settings()
-
-
 if __name__ == "__main__":
-    """
-    Print all settings, masking API keys.
-    """
     for k, v in settings.model_dump().items():
         if "api_key" in k and v:
             v = v[:10] + "..."

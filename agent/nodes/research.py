@@ -1,5 +1,7 @@
 """
 Phase 1: Research — per-agent multi-turn research conversations
+
+⚠️ Version 0.1.0 For minimum demo
 """
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from agent.state import AgenticWorkflowState, ResearchPhaseState, ChatMessage
