@@ -6,8 +6,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-import api
-from agent.graph import create_graph
 from config.settings import setup_langsmith_tracing
 from store.checkpoint import init_checkpointer
 from api.routers.health import router as health_router
@@ -22,12 +20,10 @@ async def lifespan(app: FastAPI):
     Application lifecycle manager.
 
     - Initialises persistent storage (Postgres checkpointer + business tables)
-    - Compiles the LangGraph agent graph
     - Sets up LangSmith tracing
     """
     setup_langsmith_tracing()
-    checkpointer = await init_checkpointer()
-    api.graph = create_graph(checkpointer=checkpointer)
+    await init_checkpointer()
     yield
 
 
