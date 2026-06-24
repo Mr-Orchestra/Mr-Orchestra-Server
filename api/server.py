@@ -13,6 +13,7 @@ from store.checkpoint import init_checkpointer
 from api.routers.health import router as health_router
 from api.routers.workspace import router as workspace_router
 from api.routers.node import router as node_router
+from api.ws.router import router as ws_router
 
 
 @asynccontextmanager
@@ -30,7 +31,10 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="The Orchestra", lifespan=lifespan)
+app = FastAPI(
+    title="The Orchestra", 
+    lifespan=lifespan
+)
 
 
 app.add_middleware(
@@ -40,6 +44,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 app.include_router(health_router)
 app.include_router(workspace_router)
 app.include_router(node_router)
+app.include_router(ws_router)
