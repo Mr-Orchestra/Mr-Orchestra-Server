@@ -1,124 +1,88 @@
-"""
-view_file tool — read a range of lines from a file with line numbers.
-"""
-import json
+"""view_file tool — read a range of lines from a text file."""
+from __future__ import annotations
+
 import os
 
 from langchain_core.tools import tool
 
 from prompts.builtin_tools import BUILTIN_TOOL_PROMPTS
-from utils.common import get_workspace
+from utils.common import build_error, build_ok, resolve_workspace_path, to_workspace_relative
+
+MAX_VIEW_FILE_SIZE = 1 * 1024 * 1024
 
 
 @tool("view_file", description=BUILTIN_TOOL_PROMPTS["view_file"])
 def view_file(
     file_path: str,
     offset: int = 1,
-    limit: int = 100
+    limit: int = 100,
 ) -> str:
-    """
-    Read a specific range of lines from a file, with line numbers.
+    """Read a specific range of lines from a text file inside the workspace."""
+    if limit < 1:
+        return build_error("limit must be at least 1.", path=file_path)
 
-    Flow: security check (path traversal, existence, directory check, size limit)
-    → read file → return empty for empty files → clamp offset → slice lines
-    → number lines → return JSON.
-
-    Args:
-        file_path: File path relative to workspace root.
-        offset:    Starting line number (1-based, default 1).
-        limit:     Maximum lines to read (default 100).
-
-    Returns:
-        JSON string with status, path, total_lines, start_line, end_line,
-        remaining, and a numbered lines array.  Errors return
-        ``{"status": "error", "message": "..."}``.
-    """
-    # Security check
-    safe_root = get_workspace()
     try:
-        if not os.path.isabs(file_path):
-            file_path = os.path.realpath(os.path.join(safe_root, file_path))
-        else:
-            file_path = os.path.realpath(file_path)
-    except OSError as exc:
-        return json.dumps({
-            "status": "error",
-            "message": f"Invalid path: {exc}"
-        })
-    safe_root = safe_root.rstrip(os.sep) + os.sep
-    if not file_path.startswith(safe_root):
-        return json.dumps({
-            "status": "error",
-            "message": f"Access to '{file_path}' is denied."
-        })
-    if not os.path.exists(file_path):
-        return json.dumps(
-            {"status": "error",
-            "message": f"File '{file_path}' does not exist."
-        })
-    if os.path.isdir(file_path):
-        return json.dumps({
-            "status": "error",
-            "message": f"'{file_path}' is a directory."
-        })
-    MAX_FILE_SIZE = 1 * 1024 * 1024        # 1MB
-    file_size = os.path.getsize(file_path)
-    if file_size > MAX_FILE_SIZE:
-        return json.dumps({
-            "status": "error",
-            "message": f"File too large ({file_size / 1024 / 1024:.1f}MB), max {MAX_FILE_SIZE / 1024 / 1024:.0f}MB."
-        })
+        resolved = resolve_workspace_path(file_path)
+    except (PermissionError, ValueError) as exc:
+        return build_error(str(exc), path=file_path)
 
-    # Read file contents
+    if not os.path.exists(resolved):
+        return build_error(f"File '{file_path}' does not exist.", path=file_path)
+    if os.path.isdir(resolved):
+        return build_error(f"'{file_path}' is a directory.", path=file_path)
+
+    file_size = os.path.getsize(resolved)
+    if file_size > MAX_VIEW_FILE_SIZE:
+        return build_error(
+            f"File too large ({file_size / 1024 / 1024:.1f}MB), max {MAX_VIEW_FILE_SIZE / 1024 / 1024:.0f}MB.",
+            path=to_workspace_relative(resolved),
+        )
+
     try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            lines = f.readlines()
+        with open(resolved, "r", encoding="utf-8") as handle:
+            lines = handle.readlines()
     except UnicodeDecodeError:
-        return json.dumps({
-            "status": "error",
-            "message": f"{file_path} is a binary file, cannot display as text."
-        })
+        return build_error(
+            f"{to_workspace_relative(resolved)} is a binary file, cannot display as text.",
+            path=to_workspace_relative(resolved),
+        )
     except Exception as exc:
-        return json.dumps({
-            "status": "error",
-            "message": f"Cannot read {file_path}: {exc}"
-        })
+        return build_error(
+            f"Cannot read {to_workspace_relative(resolved)}: {exc}",
+            path=to_workspace_relative(resolved),
+        )
 
-    # Total line count for LLM reference
     total_lines = len(lines)
     if total_lines == 0:
-        return json.dumps({
-            "status": "ok",
-            "path": file_path,
-            "total_lines": 0,
-            "start_line": 0,
-            "end_line": 0,
-            "remaining": 0,
-            "lines": [],
-        })
+        return build_ok(
+            path=to_workspace_relative(resolved),
+            total_lines=0,
+            start_line=0,
+            end_line=0,
+            remaining=0,
+            lines=[],
+        )
 
-    # Clamp offset to valid range
     offset = 1 if offset < 1 else offset
     if offset > total_lines:
-        return json.dumps({
-            "status": "error",
-            "message": f"Start line {offset} exceeds total lines {total_lines}."
-        })
+        return build_error(
+            f"Start line {offset} exceeds total lines {total_lines}.",
+            path=to_workspace_relative(resolved),
+        )
 
-    # Slice the requested range
     start_idx = offset - 1
     end_idx = min(start_idx + limit, total_lines)
     selected_lines = lines[start_idx:end_idx]
+    numbered_lines = [
+        {"line_no": line_number, "content": line.rstrip("\n")}
+        for line_number, line in enumerate(selected_lines, start=offset)
+    ]
 
-    # Number each line
-    numbered_lines = [f"{i}→{line.rstrip()}" for i, line in enumerate(selected_lines, start=offset)]
-
-    return json.dumps({
-        "status": "ok",
-        "path": file_path,
-        "total_lines": total_lines,
-        "start_line": offset,
-        "end_line": end_idx,
-        "remaining": total_lines - end_idx,
-        "lines": numbered_lines,
-    })
+    return build_ok(
+        path=to_workspace_relative(resolved),
+        total_lines=total_lines,
+        start_line=offset,
+        end_line=end_idx,
+        remaining=total_lines - end_idx,
+        lines=numbered_lines,
+    )

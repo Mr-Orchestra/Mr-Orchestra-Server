@@ -55,5 +55,14 @@ def init_model(
             max_tokens=max_tokens,
             streaming=streaming,
         )
+    elif "gemini" in m:
+        return ChatOpenAI(
+            api_key=settings.gemini_api_key,
+            base_url=settings.gemini_base_url,
+            model=model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            streaming=streaming,
+        )
     else:
         raise ValueError(f"Unknown model: {model}")

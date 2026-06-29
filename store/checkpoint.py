@@ -11,10 +11,12 @@ from store.tables import init_table
 async def init_checkpointer():
     """
     Initialize persistent storage via Postgres.
-    Raises ValueError if database_url is not configured.
+    When database_url is absent, skip persistent storage so local alignment
+    development can still start.
     """
     if not settings.database_url:
-        raise ValueError("database_url not configured, cannot initialize persistent storage")
+        print("database_url not configured; skipping persistent storage setup")
+        return None
 
     pool = await init_pool()
     checkpointer = AsyncPostgresSaver(pool)

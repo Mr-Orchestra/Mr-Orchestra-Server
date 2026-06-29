@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     dashscope_api_key: str | None = None
     dashscope_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 
+    # === Gemini (Google AI Studio / Gemini Developer API) ===
+    gemini_api_key: str | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
     # === Tavily ===
     tavily_api_key: str | None = None
 
